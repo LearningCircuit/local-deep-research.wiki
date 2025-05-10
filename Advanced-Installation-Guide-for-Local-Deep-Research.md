@@ -1,7 +1,4 @@
-
 This guide provides detailed instructions for installing and configuring Local Deep Research in various environments, with solutions for common issues.
-
-## Table of Contents
 
 ## Docker Installation (Recommended)
 
@@ -27,16 +24,20 @@ docker exec -it ollama ollama pull gemma3:12b
 
 # Step 4: Pull and run Local Deep Research with correct network configuration
 docker pull localdeepresearch/local-deep-research
-docker run -d -p 5000:5000 --name local-deep-research --network ldr-network \
-  -e LDR_LLM_OLLAMA_URL=http://ollama:11434 \
-  -e LDR_SEARCH_ENGINE_WEB_SEARXNG_INSTANCE_URL=http://searxng:8080 \
-  localdeepresearch/local-deep-research
+docker run -d -p 5000:5000 --name local-deep-research --network ldr-network localdeepresearch/local-deep-research
 
 # Add restart policy to all containers
 docker update --restart unless-stopped searxng ollama local-deep-research
 ```
 
 Access the web interface at http://localhost:5000
+
+After initial setup, use the web interface to configure:
+1. Go to Settings > LLM tab
+2. Change Ollama URL to `http://ollama:11434`
+3. Go to Settings > Search Engines
+4. For SearXNG, set Instance URL to `http://searxng:8080`
+5. Save settings
 
 ### Advanced Docker Configuration
 
@@ -59,32 +60,33 @@ docker run -d -p 8080:8080 --name searxng --network ldr-network \
 
 docker run -d -p 5000:5000 --name local-deep-research --network ldr-network \
   -v ldr-data:/root/.config/local-deep-research \
-  -e LDR_LLM_OLLAMA_URL=http://ollama:11434 \
-  -e LDR_SEARCH_ENGINE_WEB_SEARXNG_INSTANCE_URL=http://searxng:8080 \
   localdeepresearch/local-deep-research
 ```
 
 ### Container Communication
 
-A critical aspect of the Docker setup is ensuring containers can communicate with each other. There are three main approaches:
+A critical aspect of the Docker setup is ensuring containers can communicate with each other. The recommended approach is to use a custom Docker network:
 
-1. **Docker Network (Recommended)**: Create a custom network and add all containers to it
-   ```bash
-   docker network create ldr-network
-   docker run --network ldr-network ...
-   ```
+```bash
+# Create a Docker network
+docker network create ldr-network
 
-2. **Host Network Mode**: Use the host's network directly (less isolation, simpler setup)
-   ```bash
-   docker run --network host ...
-   ```
+# Run containers on this network
+docker run --network ldr-network ...
+```
 
-3. **Container Links**: Legacy approach, not recommended for new deployments
-   ```bash
-   docker run --link ollama:ollama ...
-   ```
+When containers are on the same Docker network, they can reach each other using the container name as hostname (e.g., `http://ollama:11434` and `http://searxng:8080`).
 
-When containers are on the same Docker network, they can reach each other using the container name as hostname.
+If you're having connection issues, check that containers can see each other:
+
+```bash
+# Verify network setup
+docker network inspect ldr-network
+
+# Test connectivity from local-deep-research to Ollama
+docker exec -it local-deep-research ping ollama
+docker exec -it local-deep-research curl http://ollama:11434/api/tags
+```
 
 ### GPU Acceleration
 
@@ -94,12 +96,6 @@ To enable GPU acceleration for Ollama:
 # For NVIDIA GPUs
 docker run -d -p 11434:11434 --name ollama --network ldr-network \
   --gpus all \
-  -v ollama-data:/root/.ollama \
-  ollama/ollama
-
-# For AMD GPUs with ROCm
-docker run -d -p 11434:11434 --name ollama --network ldr-network \
-  --device=/dev/kfd --device=/dev/dri \
   -v ollama-data:/root/.ollama \
   ollama/ollama
 ```
@@ -115,9 +111,6 @@ services:
     image: localdeepresearch/local-deep-research:latest
     ports:
       - "5000:5000"
-    environment:
-      - LDR_LLM_OLLAMA_URL=http://ollama:11434
-      - LDR_SEARCH_ENGINE_WEB_SEARXNG_INSTANCE_URL=http://searxng:8080
     volumes:
       - ldr-data:/root/.config/local-deep-research
     depends_on:
@@ -161,11 +154,13 @@ Run with:
 docker-compose up -d
 ```
 
-After starting up, pull a model into Ollama:
+After starting, pull a model into Ollama:
 
 ```bash
 docker exec -it ollama ollama pull gemma3:12b
 ```
+
+Then configure URLs in the web interface as described in the [[Basic Setup](https://github.com/LearningCircuit/local-deep-research/wiki/Advanced-Installation-Guide-for-Local-Deep-Research/_edit#basic-setup)](#basic-setup) section.
 
 ## Manual Installation
 
@@ -173,7 +168,6 @@ docker exec -it ollama ollama pull gemma3:12b
 
 - Python 3.10 or newer
 - pip (Python package manager)
-- Git (optional, for cloning the repository)
 - Disk space:
   - 100MB for Local Deep Research
   - 1-2GB for SearXNG
@@ -205,150 +199,105 @@ ollama pull gemma3:12b
 python -m local_deep_research.web.app
 ```
 
-## Configuration Options
-
-### Environment Variables
-
-Key environment variables for configuration:
-
-```bash
-# LLM Settings
-LDR_LLM_PROVIDER=ollama                 # Options: ollama, openai, anthropic, etc.
-LDR_LLM_MODEL=gemma3:12b                # Model name to use
-LDR_LLM_TEMPERATURE=0.7                 # Temperature (0.0-1.0)
-LDR_LLM_OLLAMA_URL=http://localhost:11434  # Ollama API endpoint
-
-# Search Settings
-LDR_SEARCH_TOOL=auto                    # Default search engine to use
-LDR_SEARCH_MAX_RESULTS=50               # Maximum search results to retrieve
-LDR_SEARCH_SNIPPETS_ONLY=true           # Whether to retrieve full content
-
-# API Keys (for cloud services)
-LDR_LLM_ANTHROPIC_API_KEY=sk-ant-xxxx   # Anthropic API key
-LDR_LLM_OPENAI_API_KEY=sk-xxxx          # OpenAI API key
-```
-
-### LLM Configuration
-
-Local Deep Research supports multiple LLM providers:
-
-1. **Ollama** (Local): 
-   ```
-   LDR_LLM_PROVIDER=ollama
-   LDR_LLM_MODEL=gemma3:12b  # or other supported models
-   LDR_LLM_OLLAMA_URL=http://localhost:11434
-   ```
-
-2. **OpenAI** (Cloud):
-   ```
-   LDR_LLM_PROVIDER=openai
-   LDR_LLM_MODEL=gpt-4o
-   LDR_LLM_OPENAI_API_KEY=sk-xxxx
-   ```
-
-3. **Anthropic** (Cloud):
-   ```
-   LDR_LLM_PROVIDER=anthropic
-   LDR_LLM_MODEL=claude-3-opus-20240229
-   LDR_LLM_ANTHROPIC_API_KEY=sk-ant-xxxx
-   ```
-
-### Search Engine Configuration
-
-Configure specific search engines:
-
-```bash
-# SearXNG Configuration
-LDR_SEARCH_ENGINE_WEB_SEARXNG_INSTANCE_URL=http://localhost:8080
-LDR_SEARCH_ENGINE_WEB_SEARXNG_DEFAULT_PARAMS_DELAY_BETWEEN_REQUESTS=0.5
-
-# Brave Search (API key required)
-LDR_SEARCH_ENGINE_WEB_BRAVE_API_KEY=your-api-key
-
-# Enable/disable engines in auto search mode
-LDR_SEARCH_ENGINE_WEB_WIKIPEDIA_USE_IN_AUTO_SEARCH=true
-LDR_SEARCH_ENGINE_WEB_ARXIV_USE_IN_AUTO_SEARCH=true
-```
-
 ## Common Issues & Troubleshooting
 
 ### Ollama Connection Failures
 
-**Issue**: Local Deep Research can't connect to Ollama
+**Issue**: Error message "Ollama connection failed" or "No language models are available"
+
 **Solutions**:
 
 1. **Check Ollama is running**:
    ```bash
    curl http://localhost:11434/api/tags
    ```
+   If this fails, Ollama isn't running properly.
 
-2. **Correct URL configuration** (most common issue):
-   - For Docker setups, ensure the correct internal hostname is used:
-     ```
-     LDR_LLM_OLLAMA_URL=http://ollama:11434
-     ```
-   - For host network mode or manual installations:
-     ```
-     LDR_LLM_OLLAMA_URL=http://localhost:11434
-     ```
+2. **Configure the correct URL** in the web interface:
+   - Go to Settings > LLM tab
+   - For Docker setups with custom network, set the Ollama URL to `http://ollama:11434`
+   - For direct installations or host network mode, use `http://localhost:11434`
 
 3. **Check Docker network**:
    ```bash
    docker network inspect ldr-network
    ```
-   Ensure all containers are on the same network.
+   Ensure all three containers (local-deep-research, ollama, searxng) are on the same network.
 
-4. **Check Ollama logs**:
+4. **Verify Ollama has a model loaded**:
    ```bash
-   docker logs ollama
+   docker exec -it ollama ollama list
+   ```
+   If no models are listed, pull one:
+   ```bash
+   docker exec -it ollama ollama pull gemma3:12b
+   ```
+
+5. **Check logs for connection errors**:
+   ```bash
+   docker logs local-deep-research | grep -i "ollama"
    ```
 
 ### SearXNG Issues
 
 **Issue**: SearXNG not found or search results empty
+
 **Solutions**:
 
 1. **Verify SearXNG is running**:
    ```bash
    curl http://localhost:8080
    ```
+   Should return the SearXNG homepage HTML.
 
-2. **Set correct URL**:
-   ```
-   LDR_SEARCH_ENGINE_WEB_SEARXNG_INSTANCE_URL=http://searxng:8080
-   ```
-   (For Docker) or `http://localhost:8080` (non-Docker)
+2. **Configure the correct URL** in the web interface:
+   - Go to Settings > Search Engines
+   - For SearXNG, set Instance URL to `http://searxng:8080` (Docker network) or `http://localhost:8080` (direct access)
 
-3. **Increase delay between requests** if rate limited:
-   ```
-   LDR_SEARCH_ENGINE_WEB_SEARXNG_DEFAULT_PARAMS_DELAY_BETWEEN_REQUESTS=1.0
+3. **Check SearXNG logs for errors**:
+   ```bash
+   docker logs searxng
    ```
 
 ### Web Interface Problems
 
-**Issue**: Web interface not accessible
+**Issue**: Web interface not accessible or not responding
+
 **Solutions**:
 
-1. **Check it's running**:
+1. **Check if the container is running**:
    ```bash
-   docker logs local-deep-research
+   docker ps | grep local-deep-research
    ```
 
-2. **Verify port binding**:
+2. **Verify port configuration**:
    ```bash
    docker port local-deep-research
    ```
    Should show `5000/tcp -> 0.0.0.0:5000`
 
-3. **Check firewall settings** if accessing remotely
+3. **Check container logs**:
+   ```bash
+   docker logs local-deep-research
+   ```
+
+4. **Try accessing with explicit localhost**:
+   - Instead of http://127.0.0.1:5000, try http://localhost:5000
+   - Or try the actual IP of your machine
+
+5. **Verify no other services are using port 5000**:
+   ```bash
+   sudo lsof -i :5000  # Linux/Mac
+   netstat -ano | findstr :5000  # Windows
+   ```
 
 ## Advanced Features
 
 ### Document Search Configuration
 
-To set up local document search:
+To set up local document search with Docker:
 
-1. Create document directories:
+1. Create document directories on your host machine:
    ```bash
    mkdir -p ~/documents/research_papers
    mkdir -p ~/documents/personal_notes
@@ -358,35 +307,36 @@ To set up local document search:
    ```bash
    docker run -d -p 5000:5000 --name local-deep-research --network ldr-network \
      -v ~/documents:/docs \
-     -e LDR_SEARCH_ENGINE_LOCAL_RESEARCH_PAPERS_PATHS='["/docs/research_papers"]' \
-     -e LDR_SEARCH_ENGINE_LOCAL_PERSONAL_NOTES_PATHS='["/docs/personal_notes"]' \
      localdeepresearch/local-deep-research
    ```
 
-3. Access the Settings page in the web interface and reindex your collections
+3. Configure via the web interface:
+   - Go to Settings > Local Collections
+   - For each collection, set the path to the corresponding directory (e.g., `/docs/research_papers`)
+   - Click "Reindex" to process the documents
 
-### Custom Model Setup
+### Using Different Models
 
-For specialized use cases or improved performance:
+You can use different models with Local Deep Research:
 
-1. **Quantized models** (better performance on limited hardware):
+1. **Pull additional models in Ollama**:
    ```bash
-   ollama pull gemma3:12b-q4_K_M
+   docker exec -it ollama ollama pull mistral:7b
+   docker exec -it ollama ollama pull llama3:8b
+   docker exec -it ollama ollama pull gemma3:12b
    ```
 
-2. **Model-specific configurations**:
+2. **Check available models**:
    ```bash
-   LDR_LLM_MAX_TOKENS=8192
-   LDR_LLM_TEMPERATURE=0.5
+   docker exec -it ollama ollama list
    ```
 
-3. **Alternative local providers**:
-   ```bash
-   # LM Studio
-   LDR_LLM_PROVIDER=lmstudio
-   LDR_LLM_LMSTUDIO_URL=http://localhost:1234
-   
-   # LlamaCpp
-   LDR_LLM_PROVIDER=llamacpp
-   LDR_LLM_LLAMACPP_MODEL_PATH=/path/to/model.gguf
-   ```
+3. **Switch models in the web interface**:
+   - Go to Settings > LLM tab
+   - In the "Model" dropdown, select your preferred model
+   - Click "Save Settings"
+
+Popular models for different use cases:
+- For speed: `mistral:7b`
+- Balanced performance: `gemma3:12b` 
+- Highest quality: `llama3:70b` (requires more RAM)
