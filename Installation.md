@@ -340,3 +340,17 @@ Popular models for different use cases:
 - For speed: `mistral:7b`
 - Balanced performance: `gemma3:12b` 
 - Highest quality: `llama3:70b` (requires more RAM)
+
+### Configuring Settings Through Environment Variables
+
+Generally, changing settings through the web interface is the easiest. However, it is also possible to configure settings through environment variables. This can be convenient for Docker compose setups where you want to standardize certain settings, like the provider or model being used.
+
+> **_NOTE:_**  Configuring a setting via an environment variable will render it impossible to change via the web interface.
+
+Most settings in LDR can be configured via environment variables. Below are the names of the environment variables for some common settings:
+
+- **LDR_LLM_PROVIDER:** The model provider to use, e.g. "ollama"
+- **LDR_LLM_OLLAMA_URL:** The endpoint URL to use for Ollama, e.g. "http://localhost:11434"
+- **LDR_LLM_MODEL:** The name of the model to use, e.g. "gemma:12b"
+
+> **_NOTE:_** The naming convention for environment variables is generally to capitalize the equivalent setting name, replace periods with underscores, and then prefix it with `LDR_`. So, for instance, the setting `llm.llamacpp_model_path` gets set through the `LDR_LLM_LLAMACPP_MODEL_PATH` environment variable. The setting names can be found in the [`default_settings.json`](https://github.com/LearningCircuit/local-deep-research/blob/main/src/local_deep_research/defaults/default_settings.json) file.
