@@ -315,6 +315,8 @@ To set up local document search with Docker:
    - For each collection, set the path to the corresponding directory (e.g., `/docs/research_papers`)
    - Click "Reindex" to process the documents
 
+For more information on local document search, see the [documentation](https://github.com/LearningCircuit/local-deep-research/wiki/Configuring-Local-Search).
+
 ### Using Different Models
 
 You can use different models with Local Deep Research:
