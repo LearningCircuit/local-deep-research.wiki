@@ -1,166 +1,57 @@
-This guide provides detailed instructions for installing and configuring Local Deep Research in various environments, with solutions for common issues.
-
 ## Docker Installation (Recommended)
 
-### Basic Setup
+The easiest way to install LDR is through Docker compose.
 
-The following commands will install and run Local Deep Research with all necessary components:
+### Prerequisites
 
-```bash
-# Create a Docker network for container communication
-docker network create ldr-network
+- [Docker](https://docs.docker.com/engine/install/)
+- [Docker Compose](https://docs.docker.com/compose/install/)
+- `cookiecutter`: Run `pip install --user cookiecutter`
 
-# Step 1: Pull and run SearXNG
-docker pull searxng/searxng
-docker run -d -p 8080:8080 --name searxng --network ldr-network searxng/searxng
+### Configuring with Docker Compose
 
-# Step 2: Pull and run Ollama
-docker pull ollama/ollama
-docker run -d -p 11434:11434 --name ollama --network ldr-network ollama/ollama
-
-# Step 3: Pull a model in Ollama (wait for Ollama to start first)
-sleep 5
-docker exec -it ollama ollama pull gemma3:12b
-
-# Step 4: Pull and run Local Deep Research with correct network configuration
-docker pull localdeepresearch/local-deep-research
-docker run -d -p 5000:5000 --name local-deep-research --network ldr-network localdeepresearch/local-deep-research
-
-# Add restart policy to all containers
-docker update --restart unless-stopped searxng ollama local-deep-research
-```
-
-Access the web interface at http://localhost:5000
-
-After initial setup, use the web interface to configure:
-1. Go to Settings > LLM tab
-2. Change Ollama URL to `http://ollama:11434`
-3. Go to Settings > Search Engines
-4. For SearXNG, set Instance URL to `http://searxng:8080`
-5. Save settings
-
-### Advanced Docker Configuration
-
-For persistent data storage:
+To use Docker compose, you will first need to generate a custom
+compose file. In the LDR repository, run the following command
+to do this interactively:
 
 ```bash
-# Create volumes for persistent data
-docker volume create ldr-data
-docker volume create ollama-data
-docker volume create searxng-data
-
-# Run containers with volume mounts
-docker run -d -p 11434:11434 --name ollama --network ldr-network \
-  -v ollama-data:/root/.ollama \
-  ollama/ollama
-
-docker run -d -p 8080:8080 --name searxng --network ldr-network \
-  -v searxng-data:/etc/searxng \
-  searxng/searxng
-
-docker run -d -p 5000:5000 --name local-deep-research --network ldr-network \
-  -v ldr-data:/root/.config/local-deep-research \
-  localdeepresearch/local-deep-research
+cookiecutter cookiecutter-docker/
 ```
 
-### Container Communication
+This will prompt you to answer a series of questions:
 
-A critical aspect of the Docker setup is ensuring containers can communicate with each other. The recommended approach is to use a custom Docker network:
+- `config_name`: A unique name for this configuration.
+- `build`: Whether to force Docker to build the LDR image from the current repository. Otherwise, it will download the pre-built image.
+- `host_port`: The port that the LDR web interface will be exposed on.
+- `host_ip`: The IP address that the LDR web server should bind to.
+- `host_network`: Whether to enable host networking mode. If enabled, LDR will have access to other services running on your network. This can be useful if you already have Ollama or SearXNG running separately.
+- `enable_gpu`: If true, it will enable GPU acceleration. Use this if your machine has a GPU. Disable if it does not.
+- `enable_ollama`: If true, it will run an Ollama container in Docker and configure LDR to connect to it.
+- `enable_searxng`: If true, it will run a SearXNG container in Docker and configure LDR to connect to it.
+
+> **NOTE:** If you are running on an ARM machine (Mac, Nvidia Jetson, etc.), you must set `build` to true when configuring, as we currently don't have a pre-built image for ARM.
+
+This should generate a file in the repository called `docker-compose.<config name>.yml`, where `<config name>` is whatever you entered for that parameter.
+
+To run LDR, use the following command:
 
 ```bash
-# Create a Docker network
-docker network create ldr-network
-
-# Run containers on this network
-docker run --network ldr-network ...
+docker compose -f docker-compose.<config name>.yml up
 ```
 
-When containers are on the same Docker network, they can reach each other using the container name as hostname (e.g., `http://ollama:11434` and `http://searxng:8080`).
+**Tip:** You can run the interactive configuration process multiple times with different configuration names. This will create multiple docker files which you can use to support multiple configurations.
 
-If you're having connection issues, check that containers can see each other:
+### Downloading Ollama Models
+
+If you are using Ollama within Docker compose, it will be initialized by default with no models downloaded. This is not very useful! To download a model, use the following command:
 
 ```bash
-# Verify network setup
-docker network inspect ldr-network
-
-# Test connectivity from local-deep-research to Ollama
-docker exec -it local-deep-research ping ollama
-docker exec -it local-deep-research curl http://ollama:11434/api/tags
+docker exec local-deep-research-ollama-1 ollama pull gemma3:12b
 ```
 
-### GPU Acceleration
+This will pull the `gemma3:12b` model in ollama. After doing so, the model should be selectable in the LDR web UI.
 
-To enable GPU acceleration for Ollama:
-
-```bash
-# For NVIDIA GPUs
-docker run -d -p 11434:11434 --name ollama --network ldr-network \
-  --gpus all \
-  -v ollama-data:/root/.ollama \
-  ollama/ollama
-```
-
-## Docker Compose Setup
-
-For a complete setup with a single command, create a file named `docker-compose.yml`:
-
-```yaml
-version: '3'
-services:
-  local-deep-research:
-    image: localdeepresearch/local-deep-research:latest
-    ports:
-      - "5000:5000"
-    volumes:
-      - ldr-data:/root/.config/local-deep-research
-    depends_on:
-      - ollama
-      - searxng
-    restart: unless-stopped
-
-  ollama:
-    image: ollama/ollama:latest
-    volumes:
-      - ollama-data:/root/.ollama
-    ports:
-      - "11434:11434"
-    # Uncomment for GPU support
-    # deploy:
-    #   resources:
-    #     reservations:
-    #       devices:
-    #         - driver: nvidia
-    #           count: all
-    #           capabilities: [gpu]
-    restart: unless-stopped
-
-  searxng:
-    image: searxng/searxng:latest
-    ports:
-      - "8080:8080"
-    volumes:
-      - searxng-data:/etc/searxng
-    restart: unless-stopped
-
-volumes:
-  ldr-data:
-  ollama-data:
-  searxng-data:
-```
-
-Run with:
-
-```bash
-docker-compose up -d
-```
-
-After starting, pull a model into Ollama:
-
-```bash
-docker exec -it ollama ollama pull gemma3:12b
-```
-
-Then configure URLs in the web interface as described in the [[Basic Setup](https://github.com/LearningCircuit/local-deep-research/wiki/Advanced-Installation-Guide-for-Local-Deep-Research/_edit#basic-setup)](#basic-setup) section.
+LDR can be configured through the web interface.
 
 ## Manual Installation
 
