@@ -51,7 +51,7 @@ docker exec local-deep-research-ollama-1 ollama pull gemma3:12b
 
 This will pull the `gemma3:12b` model in ollama. After doing so, the model should be selectable in the LDR web UI.
 
-LDR can be configured through the web interface.
+LDR can be further configured through the web interface.
 
 ## Manual Installation
 
