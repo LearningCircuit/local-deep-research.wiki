@@ -20,13 +20,14 @@ cookiecutter cookiecutter-docker/
 
 This will prompt you to answer a series of questions:
 
+- `enable_ollama`: If true, it will run an Ollama container in Docker and configure LDR to connect to it.
+  - `ollama_model`: If Ollama is enabled, this allows you to specify the model that you want to download when Ollama starts up.
 - `config_name`: A unique name for this configuration.
 - `build`: Whether to force Docker to build the LDR image from the current repository. Otherwise, it will download the pre-built image.
 - `host_port`: The port that the LDR web interface will be exposed on.
 - `host_ip`: The IP address that the LDR web server should bind to.
 - `host_network`: Whether to enable host networking mode. If enabled, LDR will have access to other services running on your network. This can be useful if you already have Ollama or SearXNG running separately.
 - `enable_gpu`: If true, it will enable GPU acceleration. Use this if your machine has a GPU. Disable if it does not.
-- `enable_ollama`: If true, it will run an Ollama container in Docker and configure LDR to connect to it.
 - `enable_searxng`: If true, it will run a SearXNG container in Docker and configure LDR to connect to it.
 
 > **NOTE:** If you are running on an ARM machine (Mac, Nvidia Jetson, etc.), you must set `build` to true when configuring, as we currently don't have a pre-built image for ARM.
@@ -43,7 +44,7 @@ docker compose -f docker-compose.<config name>.yml up
 
 ### Downloading Ollama Models
 
-If you are using Ollama within Docker compose, it will be initialized by default with no models downloaded. This is not very useful! To download a model, use the following command:
+If you are using Ollama within Docker compose, it will ask you to specify a model to download when the container starts up. If you want to download a different model later, use the following command:
 
 ```bash
 docker exec local-deep-research-ollama-1 ollama pull gemma3:12b
