@@ -1,4 +1,4 @@
-** this page was provided to the repo by @lrex93497 **
+**this page was provided to the repo by @lrex93497**
 
 https://github.com/lrex93497/local-deep-research/wiki/Installation/171231499c165998388e9a0640673973981df4d7
 
