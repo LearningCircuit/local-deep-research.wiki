@@ -1,5 +1,7 @@
+** this page was provided to the repo by @lrex93497 **
 
-## Example of usage with KoboldCPP and Local Document Search
+https://github.com/lrex93497/local-deep-research/wiki/Installation/171231499c165998388e9a0640673973981df4d7
+
 
 KoboldCPP can serve as a local LLM backend for this project, acting as an alternative to Ollama. This is achieved by communicating with KoboldCPP through its OpenAI-compatible API.
 
